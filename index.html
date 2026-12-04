@@ -2,13 +2,13 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peta Tikor Pelanggan - Live Google Sheets (Fast Mode)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MY TIKOR</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Leaflet CSS & JS (preferCanvas: true untuk performa super ringan) -->
+  <!-- Leaflet CSS & JS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
@@ -26,12 +26,14 @@
     * {
       box-sizing: border-box;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
 
     html, body {
       margin: 0;
       padding: 0;
       height: 100%;
+      height: 100dvh;
       width: 100%;
       overflow: hidden;
       background-color: #f1f5f9;
@@ -44,8 +46,8 @@
     }
 
     ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
     }
     ::-webkit-scrollbar-track {
       background: transparent;
@@ -58,18 +60,27 @@
       background: #94a3b8;
     }
 
+    /* Hide scrollbar for horizontal pill scrolling on mobile */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
     /* Leaflet Popup Customization */
     .leaflet-popup-content-wrapper {
       padding: 0;
       border-radius: 14px;
-      box-shadow: 0 12px 28px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+      box-shadow: 0 12px 28px -5px rgba(0, 0, 0, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.12);
       overflow: hidden;
       border: 1px solid rgba(226, 232, 240, 0.9);
     }
     .leaflet-popup-content {
       margin: 0 !important;
-      width: 320px !important;
-      max-width: 86vw !important;
+      width: 310px !important;
+      max-width: calc(100vw - 44px) !important;
     }
     .leaflet-popup-tip {
       background: #ffffff;
@@ -78,10 +89,10 @@
       color: #ffffff;
       top: 10px;
       right: 10px;
-      width: 24px;
-      height: 24px;
+      width: 26px;
+      height: 26px;
       border-radius: 9999px;
-      background: rgba(0, 0, 0, 0.28);
+      background: rgba(0, 0, 0, 0.32);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -89,8 +100,14 @@
       font-weight: 600;
     }
     .leaflet-container a.leaflet-popup-close-button:hover {
-      background: rgba(0, 0, 0, 0.48);
+      background: rgba(0, 0, 0, 0.5);
       color: #ffffff;
+    }
+
+    /* Responsive Zoom Control Spacing */
+    .leaflet-bottom.leaflet-right {
+      margin-bottom: env(safe-area-inset-bottom, 8px);
+      margin-right: 4px;
     }
 
     /* Lightweight Pin Icon */
@@ -106,7 +123,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.32);
       border: 2px solid #ffffff;
     }
     .pin-inner {
@@ -117,17 +134,48 @@
       transform: rotate(45deg);
     }
 
+    /* Responsive Sidebar / Bottom Sheet Transition */
     #sidebar {
-      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     }
-    @media (max-width: 767px) {
+    /* Mobile (< 640px): Bottom Sheet Drawer */
+    @media (max-width: 639px) {
+      #sidebar {
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        max-width: 100%;
+        height: 76dvh;
+        max-height: 76dvh;
+        border-radius: 22px 22px 0 0;
+      }
       #sidebar.closed {
-        transform: translateX(-105%);
+        transform: translateY(105%);
       }
     }
-    @media (min-width: 768px) {
+    /* Tablet (640px - 1023px) & Desktop (>= 1024px): Floating Left Panel */
+    @media (min-width: 640px) {
+      #sidebar {
+        top: 12px;
+        left: 12px;
+        bottom: 12px;
+        width: 340px;
+        max-width: calc(100vw - 24px);
+        height: auto;
+        border-radius: 16px;
+      }
       #sidebar.closed {
-        transform: translateX(-390px);
+        transform: translateX(-380px);
+      }
+    }
+    @media (min-width: 1024px) {
+      #sidebar {
+        width: 375px;
+      }
+      #sidebar.closed {
+        transform: translateX(-410px);
       }
     }
   </style>
@@ -139,35 +187,76 @@
 
   <!-- Loading Overlay -->
   <div id="loadingOverlay" class="fixed inset-0 z-[2000] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl px-6 py-5 flex items-center gap-3.5 border border-slate-200">
-      <div class="w-6 h-6 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+    <div class="bg-white rounded-2xl shadow-2xl px-5 py-4 flex items-center gap-3.5 border border-slate-200 max-w-[90vw]">
+      <div class="w-6 h-6 border-3 border-blue-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
       <div>
-        <div class="text-sm font-bold text-slate-800">Memuat Data Spreadsheet...</div>
-        <div class="text-xs text-slate-500">Menyinkronkan titik koordinat dari Google Sheets</div>
+        <div class="text-sm font-bold text-slate-800">Memuat Database...</div>
+        <div class="text-xs text-slate-500">Menyinkronkan titik koordinat dari Database</div>
       </div>
     </div>
   </div>
 
-  <!-- Floating Toggle Button -->
-  <button id="openSidebarBtn" onclick="toggleSidebar(true)" title="Buka Panel Data"
-    class="hidden fixed top-4 left-4 z-[1000] bg-white hover:bg-slate-50 text-slate-800 shadow-lg border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2 font-semibold text-sm transition">
-    <i data-lucide="panel-left-open" class="w-4 h-4 text-blue-600"></i>
-    <span>Daftar Tikor</span>
-  </button>
+  <!-- Top Controls Bar (Responsive Anti-Overlap for Mobile, Tablet & Desktop) -->
+  <div class="fixed top-3 left-3 right-3 z-[999] flex items-start justify-between gap-2 pointer-events-none">
+    <!-- Left: Open Sidebar Button -->
+    <div class="pointer-events-auto shrink-0">
+      <button id="openSidebarBtn" onclick="toggleSidebar(true)" title="Buka Panel Data"
+        class="hidden bg-white/95 backdrop-blur hover:bg-slate-50 text-slate-800 shadow-lg border border-slate-200 rounded-xl px-3 py-2 flex items-center gap-1.5 font-semibold text-xs sm:text-sm transition">
+        <i data-lucide="panel-left-open" class="w-4 h-4 text-blue-600 shrink-0"></i>
+        <span>Daftar Tikor</span>
+      </button>
+    </div>
 
-  <!-- Left Floating Panel -->
+    <!-- Right: Basemap Switcher + GPS Button -->
+    <div class="flex flex-col items-end gap-2 pointer-events-auto min-w-0 ml-auto">
+      <div class="bg-white/95 backdrop-blur shadow-lg border border-slate-200 rounded-xl p-1 flex items-center gap-0.5 sm:gap-1 text-[11px] sm:text-xs font-medium max-w-full overflow-x-auto no-scrollbar">
+        <button onclick="setBasemap('hybrid')" id="btn-hybrid"
+          class="basemap-btn px-2 sm:px-2.5 py-1.5 rounded-lg bg-blue-600 text-white transition shrink-0">
+          Hybrid
+        </button>
+        <button onclick="setBasemap('streets')" id="btn-streets"
+          class="basemap-btn px-2 sm:px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition shrink-0">
+          Peta
+        </button>
+        <button onclick="setBasemap('satellite')" id="btn-satellite"
+          class="basemap-btn px-2 sm:px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition shrink-0">
+          Satelit
+        </button>
+        <button onclick="setBasemap('light')" id="btn-light"
+          class="basemap-btn px-2 sm:px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition shrink-0">
+          Terang
+        </button>
+      </div>
+
+      <button onclick="locateUser()" title="Lokasi Saya"
+        class="bg-white/95 backdrop-blur hover:bg-slate-50 text-slate-700 shadow-lg border border-slate-200 rounded-xl p-2.5 transition">
+        <i data-lucide="locate-fixed" class="w-4 h-4 text-blue-600"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Backdrop when Bottom Sheet is Open -->
+  <div id="mobileBackdrop" onclick="toggleSidebar(false)"
+    class="sm:hidden fixed inset-0 z-[999] bg-slate-900/25 backdrop-blur-[1px] transition-opacity"></div>
+
+  <!-- Responsive Panel (Bottom Sheet on Phone, Floating Sidebar on Tablet & Desktop) -->
   <aside id="sidebar"
-    class="fixed top-3 left-3 bottom-3 w-[360px] max-w-[calc(100vw-24px)] bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/80 z-[1000] flex flex-col overflow-hidden">
+    class="fixed bg-white/98 backdrop-blur-md shadow-2xl border border-slate-200/90 z-[1000] flex flex-col overflow-hidden">
+
+    <!-- Mobile Drag Handle Indicator -->
+    <div onclick="toggleSidebar(false)" class="sm:hidden bg-blue-600 pt-2 pb-1 flex justify-center cursor-pointer shrink-0">
+      <div class="w-10 h-1 rounded-full bg-white/40"></div>
+    </div>
 
     <!-- Top Header -->
-    <div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-3.5 flex items-center justify-between shrink-0">
+    <div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-3 sm:py-3.5 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-          <i data-lucide="map-pinned" class="w-5 h-5 text-white"></i>
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+          <i data-lucide="map-pinned" class="w-4 h-4 sm:w-5 sm:h-5 text-white"></i>
         </div>
         <div class="min-w-0">
-          <h1 class="font-bold text-base leading-tight truncate">Peta Tikor Pelanggan</h1>
-          <p id="mapSubtitle" class="text-xs text-blue-100 truncate">Menghubungkan ke Spreadsheet...</p>
+          <h1 class="font-bold text-sm sm:text-base leading-tight truncate">Peta My PLN</h1>
+          <p id="mapSubtitle" class="text-[11px] sm:text-xs text-blue-100 truncate">Menghubungkan ke Database...</p>
         </div>
       </div>
       <div class="flex items-center gap-1 shrink-0">
@@ -176,9 +265,10 @@
           <i id="syncIcon" data-lucide="refresh-cw" class="w-4 h-4"></i>
           <span>Sync</span>
         </button>
-        <button onclick="toggleSidebar(false)" title="Sembunyikan Panel"
+        <button onclick="toggleSidebar(false)" title="Tutup Panel / Lihat Peta"
           class="p-2 rounded-lg hover:bg-white/20 text-white transition">
-          <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+          <i data-lucide="chevron-down" class="w-4 h-4 sm:hidden"></i>
+          <i data-lucide="panel-left-close" class="w-4 h-4 hidden sm:block"></i>
         </button>
       </div>
     </div>
@@ -187,18 +277,18 @@
     <div id="errorBanner" class="hidden px-3.5 py-2.5 bg-red-50 border-b border-red-200 text-xs text-red-700 space-y-1 shrink-0">
       <div class="font-semibold flex items-center gap-1.5">
         <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
-        <span>Gagal memuat Google Spreadsheet</span>
+        <span>Gagal memuat Database</span>
       </div>
       <p id="errorDetail" class="text-[11px] text-red-600 leading-relaxed"></p>
     </div>
 
     <!-- Search & Action Bar -->
-    <div class="p-3 border-b border-slate-200 bg-slate-50/70 space-y-2.5 shrink-0">
+    <div class="p-2.5 sm:p-3 border-b border-slate-200 bg-slate-50/70 space-y-2 shrink-0">
       <div class="relative">
         <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
         <input id="searchInput" type="text" placeholder="Cari IDPEL, nama, alamat, KDDK, tarif..."
           oninput="handleSearchDebounced()"
-          class="w-full pl-9 pr-8 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" />
+          class="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" />
         <button id="clearSearchBtn" onclick="clearSearch()"
           class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -206,19 +296,19 @@
       </div>
 
       <!-- Quick Controls -->
-      <div class="flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs">
         <button onclick="fitAllMarkers()"
-          class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg font-medium flex items-center gap-1.5 shadow-xs transition">
+          class="px-2 sm:px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg font-medium flex items-center gap-1 shadow-xs transition shrink-0">
           <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-blue-600"></i>
-          <span>Tampilkan Semua</span>
+          <span>Semua</span>
         </button>
 
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 min-w-0">
           <select id="groupBySelect" onchange="changeGroupingColumn()" title="Kelompokkan warna marker berdasarkan kolom"
-            class="px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 max-w-[125px] truncate">
+            class="px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 max-w-[115px] sm:max-w-[130px] truncate">
           </select>
 
-          <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none">
+          <label class="flex items-center gap-1 text-slate-600 cursor-pointer select-none shrink-0">
             <input id="clusterToggle" type="checkbox" checked onchange="renderMarkers()"
               class="rounded text-blue-600 focus:ring-blue-500" />
             <span>Cluster</span>
@@ -228,9 +318,9 @@
     </div>
 
     <!-- Category / Layer Filter Chips -->
-    <div id="categorySection" class="px-3 py-2.5 border-b border-slate-200 bg-white shrink-0">
-      <div class="flex items-center justify-between mb-1.5">
-        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+    <div id="categorySection" class="px-3 py-2 border-b border-slate-200 bg-white shrink-0">
+      <div class="flex items-center justify-between mb-1">
+        <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
           <i data-lucide="layers" class="w-3 h-3"></i>
           Filter (<span id="categoryColLabel">-</span>)
         </span>
@@ -244,15 +334,15 @@
           </button>
         </div>
       </div>
-      <div id="categoryChips" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1"></div>
+      <div id="categoryChips" class="flex flex-wrap gap-1.5 max-h-20 sm:max-h-24 overflow-y-auto pr-1"></div>
     </div>
 
-    <!-- Locations List (Virtualized / Paginated for Zero-Lag Performance) -->
+    <!-- Locations List -->
     <div id="locationList" class="flex-1 overflow-y-auto divide-y divide-slate-100 bg-white"></div>
 
     <!-- Footer Status -->
-    <div class="px-3.5 py-2 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
-      <span id="lastUpdatedBadge" class="truncate">Terhubung: Google Sheets</span>
+    <div class="px-3.5 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
+      <span id="lastUpdatedBadge" class="truncate">Terhubung: Database</span>
       <a href="https://docs.google.com/spreadsheets/d/1ZniVqiJHu6yK7ZJpsZ-UJsmkfmU_4vLjWx9AIICS53w/edit"
         target="_blank" rel="noopener noreferrer"
         class="text-blue-600 font-semibold hover:underline flex items-center gap-1 shrink-0">
@@ -262,35 +352,8 @@
     </div>
   </aside>
 
-  <!-- Top-Right Basemap Switcher -->
-  <div class="fixed top-4 right-4 z-[999] flex flex-col gap-2">
-    <div class="bg-white/95 backdrop-blur shadow-lg border border-slate-200 rounded-xl p-1 flex items-center gap-1 text-xs font-medium">
-      <button onclick="setBasemap('hybrid')" id="btn-hybrid"
-        class="basemap-btn px-2.5 py-1.5 rounded-lg bg-blue-600 text-white transition">
-        Hybrid
-      </button>
-      <button onclick="setBasemap('streets')" id="btn-streets"
-        class="basemap-btn px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition">
-        Peta
-      </button>
-      <button onclick="setBasemap('satellite')" id="btn-satellite"
-        class="basemap-btn px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition">
-        Satelit
-      </button>
-      <button onclick="setBasemap('light')" id="btn-light"
-        class="basemap-btn px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition">
-        Terang
-      </button>
-    </div>
-
-    <button onclick="locateUser()" title="Lokasi Saya"
-      class="self-end bg-white hover:bg-slate-50 text-slate-700 shadow-lg border border-slate-200 rounded-xl p-2.5 transition">
-      <i data-lucide="locate-fixed" class="w-4 h-4 text-blue-600"></i>
-    </button>
-  </div>
-
   <!-- Toast Notification -->
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[3000] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2">
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[3000] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 whitespace-nowrap">
     <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
     <span id="toastText">Tersalin</span>
   </div>
@@ -301,7 +364,7 @@
     // ==========================================
     const SPREADSHEET_ID = '1ZniVqiJHu6yK7ZJpsZ-UJsmkfmU_4vLjWx9AIICS53w';
     const SHEET_NAME = '';
-    const LIST_BATCH_SIZE = 80; // Batasi render DOM awal agar browser super ringan
+    const LIST_BATCH_SIZE = 80;
 
     const PALETTE = [
       '#2563eb', '#dc2626', '#16a34a', '#d97706', '#9333ea',
@@ -321,9 +384,9 @@
       subtitleCol: null
     };
     let markersById = {};
-    let iconCache = {}; // Cache ikon per warna agar tidak membuat objek berulang
+    let iconCache = {};
 
-    // Initialize Leaflet Map dengan Canvas Renderer
+    // Initialize Leaflet Map
     const map = L.map('map', {
       zoomControl: false,
       preferCanvas: true
@@ -353,7 +416,6 @@
     let currentBasemap = 'hybrid';
     basemaps.hybrid.addTo(map);
 
-    // MarkerCluster dengan chunkedLoading agar tidak membekukan UI saat ribuan titik dimuat
     let clusterGroup = L.markerClusterGroup({
       showCoverageOnHover: false,
       maxClusterRadius: 50,
@@ -605,7 +667,6 @@
           ? String(row[detectedSchema.subtitleCol] || '').trim()
           : `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`;
 
-        // Pre-compute string pencarian agar filter cepat
         const searchBlob = Object.values(row).join(' ').toLowerCase();
 
         parsed.push({
@@ -766,7 +827,7 @@
             </div>
             <h3 class="font-bold text-sm leading-snug pr-5">${escapeHtml(rec.title)}</h3>
           </div>
-          <div class="px-4 py-2 max-h-52 overflow-y-auto bg-white">
+          <div class="px-4 py-2 max-h-48 sm:max-h-52 overflow-y-auto bg-white">
             ${rowsHtml}
           </div>
           <div class="px-4 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-600">
@@ -776,13 +837,13 @@
               Salin Tikor
             </button>
           </div>
-          <div class="p-3 bg-slate-50 border-t border-slate-200 grid grid-cols-2 gap-2">
+          <div class="p-2.5 sm:p-3 bg-slate-50 border-t border-slate-200 grid grid-cols-2 gap-2">
             <a href="${gmapsOpenUrl}" target="_blank" rel="noopener noreferrer"
-              class="flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 !text-white text-xs font-semibold rounded-xl shadow-xs transition no-underline">
-              <span>Buka Google Maps</span>
+              class="flex items-center justify-center gap-1.5 px-2.5 py-2 bg-blue-600 hover:bg-blue-700 !text-white text-xs font-semibold rounded-xl shadow-xs transition no-underline">
+              <span>Google Maps</span>
             </a>
             <a href="${gmapsDirUrl}" target="_blank" rel="noopener noreferrer"
-              class="flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 !text-white text-xs font-semibold rounded-xl shadow-xs transition no-underline">
+              class="flex items-center justify-center gap-1.5 px-2.5 py-2 bg-emerald-600 hover:bg-emerald-700 !text-white text-xs font-semibold rounded-xl shadow-xs transition no-underline">
               <span>Rute / Navigasi</span>
             </a>
           </div>
@@ -810,7 +871,6 @@
             icon: getCachedPinIcon(color)
           });
         } else {
-          // Gunakan circleMarker Canvas jika Cluster dimatikan agar tetap anti-lag
           marker = L.circleMarker([rec.lat, rec.lng], {
             radius: 7,
             fillColor: color,
@@ -820,7 +880,7 @@
           });
         }
 
-        marker.bindPopup(() => buildPopupHTML(rec, color), { maxWidth: 340 });
+        marker.bindPopup(() => buildPopupHTML(rec, color), { maxWidth: 320 });
         markersList.push(marker);
         markersById[rec.id] = marker;
       }
@@ -838,7 +898,6 @@
       }
     }
 
-    // Render bertahap (lazy batching) agar sidebar tetap super responsif meski ada 10.000+ baris
     function resetAndRenderLocationList() {
       const container = document.getElementById('locationList');
       container.scrollTop = 0;
@@ -872,7 +931,7 @@
         const gmapsUrl = `https://www.google.com/maps?q=${rec.lat},${rec.lng}`;
 
         const rowEl = document.createElement('div');
-        rowEl.className = 'p-3 hover:bg-blue-50/60 cursor-pointer transition flex items-start justify-between gap-2.5 group';
+        rowEl.className = 'p-3 hover:bg-blue-50/60 active:bg-blue-100/60 cursor-pointer transition flex items-start justify-between gap-2.5 group';
         rowEl.onclick = () => focusLocation(rec.id);
         rowEl.innerHTML = `
           <div class="flex items-start gap-2.5 min-w-0">
@@ -891,8 +950,8 @@
           </div>
           <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
             onclick="event.stopPropagation()" title="Buka langsung di Google Maps"
-            class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-100/70 transition shrink-0">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            class="p-2 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-100/70 transition shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
               <polyline points="15 3 21 3 21 9"></polyline>
               <line x1="10" y1="14" x2="21" y2="3"></line>
@@ -926,6 +985,7 @@
       const marker = markersById[id];
       if (!rec || !marker) return;
 
+      // Pada HP & Tablet portrait, tutup panel otomatis agar peta & popup terlihat jelas
       if (window.innerWidth < 768) {
         toggleSidebar(false);
       }
@@ -943,22 +1003,31 @@
 
     function fitAllMarkers() {
       if (filteredRecords.length === 0) return;
+      if (window.innerWidth < 640) {
+        toggleSidebar(false);
+      }
       const bounds = L.latLngBounds(filteredRecords.map(r => [r.lat, r.lng]));
-      map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+      map.fitBounds(bounds, { padding: [45, 45], maxZoom: 16 });
     }
 
     // ==========================================
-    // 5. UI CONTROLS & HELPERS
+    // 5. RESPONSIVE UI CONTROLS & HELPERS
     // ==========================================
     function toggleSidebar(open) {
       const sidebar = document.getElementById('sidebar');
       const openBtn = document.getElementById('openSidebarBtn');
+      const backdrop = document.getElementById('mobileBackdrop');
+
       if (open) {
         sidebar.classList.remove('closed');
         openBtn.classList.add('hidden');
+        if (window.innerWidth < 640) {
+          backdrop.classList.remove('hidden');
+        }
       } else {
         sidebar.classList.add('closed');
         openBtn.classList.remove('hidden');
+        backdrop.classList.add('hidden');
       }
     }
 
@@ -1032,7 +1101,19 @@
     // ==========================================
     window.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
-      // Auto load batch berikutnya saat user scroll sampai bawah sidebar
+
+      // Atur status backdrop & ukuran peta saat layar diputar (portrait/landscape)
+      window.addEventListener('resize', () => {
+        map.invalidateSize();
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('mobileBackdrop');
+        if (window.innerWidth >= 640 || sidebar.classList.contains('closed')) {
+          backdrop.classList.add('hidden');
+        } else {
+          backdrop.classList.remove('hidden');
+        }
+      });
+
       document.getElementById('locationList').addEventListener('scroll', function () {
         if (this.scrollTop + this.clientHeight >= this.scrollHeight - 120) {
           if (renderedListCount < filteredRecords.length) {
@@ -1040,6 +1121,7 @@
           }
         }
       });
+
       loadSpreadsheetData(false);
     });
   </script>
